@@ -285,3 +285,79 @@ def test_session_and_rollback(flow, db, monkeypatch):
         with pytest.raises(ZeroDivisionError):
             flow.place()
     assert flow.place().status_code == 200
+
+
+def test_embedded_placement_wakes_idle_worker(flow, db, monkeypatch):
+    from queue import Queue
+
+    from twiggy.commerce import simulator
+
+    delays = Queue()
+    original = simulator.next_delay
+
+    def scan(engine):
+        delay = original(engine)
+        delays.put(delay)
+        return delay
+
+    monkeypatch.setenv("TWIGGY_EMBED_SIMULATOR", "1")
+    monkeypatch.setenv("TWIGGY_SIM_SPEED", "1")
+    monkeypatch.setattr(simulator, "next_delay", scan)
+    with TestClient(create_app(db)):
+        assert delays.get(timeout=5) is None
+        flow.approve("CHECKOUT")
+        assert flow.place().status_code == 200
+        assert delays.get(timeout=5) > 0
+        assert flow.place().status_code == 409
+
+
+def test_cross_engine_recovery(flow, db, monkeypatch):
+    from queue import Queue
+
+    from twiggy.commerce import simulator
+    from twiggy.database.models import OrderEvent
+    from twiggy.database.session import engine_for
+
+    other = engine_for(db.url)
+    scans = Queue()
+    original = simulator.next_delay
+
+    def scan(engine):
+        delay = original(engine)
+        scans.put(delay)
+        return delay
+
+    monkeypatch.setenv("TWIGGY_EMBED_SIMULATOR", "1")
+    monkeypatch.setattr(simulator, "recovery_seconds", lambda: 0.1)
+    monkeypatch.setattr(simulator, "next_delay", scan)
+    try:
+        with TestClient(create_app(other)):
+            assert scans.get(timeout=5) is None
+            assert db not in simulator._wakes
+            flow.approve("CHECKOUT")
+            assert flow.place().status_code == 200
+            future = lifecycle.now() + timedelta(days=1)
+            monkeypatch.setattr(lifecycle, "now", lambda: future)
+
+            def events():
+                with Session(db) as session:
+                    return list(
+                        session.scalars(
+                            select(OrderEvent.status).order_by(OrderEvent.occurred_at)
+                        )
+                    )
+
+            for _ in range(50):
+                scans.get(timeout=5)
+                if events()[-1] == "DELIVERED":
+                    break
+            assert lifecycle.tick(db) == 0
+            assert events() == [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+            ]
+    finally:
+        other.dispose()

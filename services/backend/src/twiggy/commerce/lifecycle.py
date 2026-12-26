@@ -129,7 +129,10 @@ def owned(db: Session, uid: str, order_id: str, *, cancel: bool = False) -> Trac
     return result
 
 
-def tick(engine: Engine, *, batch_size: int = 50) -> int:
+BATCH_SIZE = 50
+
+
+def tick(engine: Engine, *, batch_size: int = BATCH_SIZE) -> int:
     """Claim due rows in a stable order. Only order rows are locked before event inserts."""
     if batch_size < 1:
         raise ValueError("Positive batch size required")

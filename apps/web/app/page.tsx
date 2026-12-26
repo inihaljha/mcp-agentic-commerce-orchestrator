@@ -143,6 +143,18 @@ export default function Home() {
     [order, setOrder] = useState<Order>(),
     [drawer, setDrawer] = useState(false),
     [showTrace, setShowTrace] = useState(false);
+  const [waking, setWaking] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setWaking(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setWaking(false);
+    };
+  }, [busy]);
+  const waiting = waking
+    ? "Twiggy may be waking up. Please wait and avoid submitting again."
+    : busy;
   const [alternatives, setAlternatives] = useState<Restaurant[]>([]);
   const criteria = useRef(preferences(""));
   const selection = useRef(new Map<string, Set<string>>());
@@ -932,7 +944,7 @@ export default function Home() {
           <footer>
             {busy && (
               <small>
-                <LoaderCircle className="spin" size={16} /> {busy}…
+                <LoaderCircle className="spin" size={16} /> {waiting}…
               </small>
             )}
             {error && !mode && (
@@ -1186,7 +1198,7 @@ export default function Home() {
             )}
             {error && <p className="bad">{error}</p>}
             <button className="primary" disabled={!!busy}>
-              {busy || "Continue"}
+              {waiting || "Continue"}
             </button>
             {mode !== "address" && (
               <button

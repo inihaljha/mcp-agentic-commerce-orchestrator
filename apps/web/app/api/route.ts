@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backend } from "./backend";
 import { tools } from "../agent";
 const api = process.env.TWIGGY_API || "http://127.0.0.1:8000";
 const origin = process.env.TWIGGY_WEB_ORIGIN || "http://localhost:3000";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
       action === "place_order" ? { confirmation_id: secret } : args;
     if (action === "place_order" && !params.confirmation_id)
       return send({ error: "Preview again before placing." }, 409);
-    const res = await fetch(api + (path ? "/api/" + path : "/mcp"), {
+    const res = await backend(action, api + (path ? "/api/" + path : "/mcp"), {
       method: action === "profile" ? "GET" : "POST",
       headers: {
         "Content-Type": "application/json",
@@ -72,7 +73,6 @@ export async function POST(req: NextRequest) {
             ),
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
     });
     if (action === "logout") {
       const out = send({});

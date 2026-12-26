@@ -23,6 +23,7 @@ from twiggy.auth.routes import DB, Who
 from twiggy.auth.schemas import Credentials
 from twiggy.auth.service import authenticate
 from twiggy.auth.tokens import digest
+from twiggy.commerce.simulator import notify_placement
 from twiggy.database.models import (
     AccessToken,
     Address,
@@ -457,7 +458,10 @@ def place(data: Place, db: DB, who: Who) -> life.Tracking:
             )
         life.record(db, order, "PLACED", at, life.speed())
         invalidate(db, who.user_id)
-        return life.view(db, order)
+        result = life.view(db, order)
+    # A rollback must never wake a scheduler for a nonexistent order.
+    notify_placement(db.get_bind())
+    return result
 
 
 @router.get("/review", response_class=HTMLResponse)

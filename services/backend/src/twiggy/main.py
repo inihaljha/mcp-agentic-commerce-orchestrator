@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -9,6 +11,7 @@ from starlette.routing import Route
 from twiggy.auth.routes import router
 from twiggy.auth.tokens import BearerMiddleware
 from twiggy.commerce.routes import router as commerce_router
+from twiggy.commerce.simulator import embedded
 from twiggy.database.session import engine_for
 from twiggy.mcp_server import Transport
 
@@ -16,9 +19,14 @@ from twiggy.mcp_server import Transport
 def create_app(engine: Engine | None = None) -> FastAPI:
     engine = engine or engine_for()
     transport = Transport(engine)
-    app = FastAPI(
-        title="Twiggy Genie", redirect_slashes=False, lifespan=transport.lifespan
-    )
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with embedded(engine) as worker, transport.lifespan(app):
+            app.state.simulator = worker
+            yield
+
+    app = FastAPI(title="Twiggy Genie", redirect_slashes=False, lifespan=lifespan)
     app.state.engine = engine
     app.router.routes.append(
         Route("/mcp", transport, methods=["GET", "POST", "DELETE"])
@@ -29,6 +37,15 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     app.include_router(payments)
     app.include_router(router)
     app.include_router(commerce_router)
+
+    @app.get("/livez", include_in_schema=False)
+    async def live():
+        worker = app.state.simulator
+        if worker is not None and not worker.is_alive():
+            return JSONResponse(
+                {"status": "unavailable"}, 503, headers={"Cache-Control": "no-store"}
+            )
+        return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
 
     @app.get("/healthz", include_in_schema=False)
     def health():

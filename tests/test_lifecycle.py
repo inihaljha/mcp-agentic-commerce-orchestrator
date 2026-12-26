@@ -219,3 +219,32 @@ def test_race(db, order, monkeypatch, race):
         assert results[0] == 200 and history(db) == STATES[:2] + ["CANCELLED"]
         if race == "cancel_twice":
             assert results == [200, 200]
+
+
+def test_embedded_restart(db, order, monkeypatch):
+    from threading import Event
+
+    from twiggy.commerce import simulator
+
+    _, _, advance = order
+    monkeypatch.setenv("TWIGGY_EMBED_SIMULATOR", "1")
+    observed = Event()
+    delays = []
+    original = simulator.next_delay
+
+    def scan(engine):
+        delays.append(original(engine))
+        observed.set()
+        return delays[-1]
+
+    monkeypatch.setattr(simulator, "next_delay", scan)
+    with TestClient(create_app(db)):
+        assert observed.wait(5)
+        assert delays == [60]
+    advance(601)
+    for _ in range(2):
+        observed.clear()
+        with TestClient(create_app(db)):
+            assert observed.wait(5)
+            assert history(db) == STATES
+            assert delays[-1] is None

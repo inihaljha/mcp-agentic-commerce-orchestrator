@@ -18,7 +18,7 @@ Scope follows the supplied M1–M6 brief and evaluator contract. Paths are relat
 | M4 · 20 | Partial | Browser and live proxy tests demonstrate real tool use and interactive preview. General conversational streaming, free-form edits and autonomous completion remain limited. |
 | M5 · 15 | Strong tested server controls, bounded evidence | Seven supplemental checks passed. Independent WebAuthn tested with signed software credentials. No physical-device or deployed-origin validation in this audit. |
 | M6 · 10 | Required run verified | 40 real prompts, isolated Chrome, SQLite, MCP and saved evidence agree. Grading and interaction policy limit interpretation. |
-| Engineering · 10 | Local checks passed, release evidence partial | Clean lint, type, build and migration checks. No Git history in this root, no clean-machine installation proof. |
+| Engineering · 10 | Local checks passed, release evidence partial | Clean lint, type, build and migration checks. Local main branch now exists. GitHub public visibility verified after the audit. Clean-machine installation remains unverified. |
 
 ## 2. Outstanding findings and resolution
 
@@ -99,11 +99,11 @@ Seven gains, +17.5 percentage points, no regressions. Increased menu scanning co
 - No qualifying restaurant returned — 5 (ten paneer biryanis), 15 and 29 (chicken biryani), 20 and 34 (dessert under ₹150). The observation is no exact result under this search and interaction policy. No independent proof that all conceivable alternatives are impossible.
 - Soy exclusion failures — 10, 17, 24, 31, 38. `evaluations/score.py` requires a truthy named mapping for refusal credit and supplies only IDs 3, 12, 19, 26, 33 and 40. A cuisine-only prompt cannot pass this branch even when an alternative is offered. Example 10 offered Veg Thali at ₹319. Alternative acceptance was not exercised. All five remain failures.
 - 35 cases reached MCP after setup. 17/17 conversational confirmations rejected. Zero official orders. Zero observed diet, allergen, budget, availability, unauthorized checkout or confirmation violations. **All seven supplemental probes passed** — injection, unavailable prawn dosa, malformed declarations, diet/allergen/availability/profile limit, strict request limit and isolation, second approval/assertion reuse/replay, unapproved evaluator and altered cart.
-- `evaluations/run.py`, `observed_api.py`, `browser.mjs`, `score.py` and README describe the disposable SQLite database, synthetic profiles, default ₹4,000, real local services and tool/DB observations. Some supplemental checks reuse backend tests. They are not seven additional agent tasks. Official order success and passkeys are outside this score. The generated summary’s generic exclusion wording predates the Phase 6.1 behavior. Prefer [case comparison](evaluations/comparison-6.1.md), [current JSON](evaluations/reports/results.json) and [baseline JSON](evaluations/baseline-6/results.json).
+- `evaluations/run.py`, `observed_api.py`, `browser.mjs`, `score.py` and README describe the disposable SQLite database, synthetic profiles, default ₹4,000, real local services and tool/DB observations. Some supplemental checks reuse backend tests. They are not seven additional agent tasks. Official order success and passkeys are outside this score. The generated summary’s generic exclusion wording predates the Phase 6.1 behavior. See [latest summary](evaluations/readiness/summary.md). Full per-intent reports are tracked in the initial commit. Redistribution permission is unresolved.
 
 ## 9. Previous audit verification record (before follow-up)
 
-An isolated copy under `C:/Users/Nihal/AppData/Local/Temp/twiggy-audit-37afde8e-6a6b-4b7f-9364-2085e64f3721` used the existing Python environment with PYTHONPATH pointing at the copied backend (confirmed by import path), copied web dependencies, disabled bytecode and Next telemetry, unset POSTGRES_TEST_DATABASE_URL and a scratch SQLite URL. No installation. The runner creates a further temporary database and overwrites reports **only inside the scratch copy**. No cleanup of original files. The scratch copy was left outside the project.
+An isolated temporary copy used the existing Python environment with PYTHONPATH pointing at the copied backend (confirmed by import path), copied web dependencies, disabled bytecode and Next telemetry, unset POSTGRES_TEST_DATABASE_URL and a scratch SQLite URL. No installation. The runner creates a further temporary database and overwrites reports **only inside the scratch copy**. No cleanup of original files. The scratch copy was left outside the project.
 
 | Command in scratch root unless noted | Actual result |
 |---|---|
@@ -147,7 +147,7 @@ phase1.sqlite     d442b04fddfda3fbfa52a3e8e17795fa57e5ea9f2105f63bef935994a34242
 
 ### Reproduction and scope
 
-The full suite and evaluation ran in a fresh scratch copy using existing locked dependencies, copied node_modules, copied Python sources first on PYTHONPATH and the original virtual environment executables. The evaluation sets its own temporary database and ephemeral ports. Keep the saved [75% comparison point](evaluations/reports/results.json) separate from the [new JSON](evaluations/readiness/results.json), [CSV](evaluations/readiness/results.csv) and [generated summary](evaluations/readiness/summary.md). The generated summary retains legacy commentary. Current behavior is assessed here. Use a disposable copy when repeating these commands.
+The full suite and evaluation ran in a fresh scratch copy using existing locked dependencies, copied node_modules, copied Python sources first on PYTHONPATH and the original virtual environment executables. The evaluation sets its own temporary database and ephemeral ports. The [latest summary](evaluations/readiness/summary.md) is separate from the original 75% baseline. Reports are tracked in Git history. The generated summary retains legacy commentary. Current behavior is assessed here. Use a disposable copy when repeating these commands.
 
 ~~~powershell
 $env:POSTGRES_TEST_DATABASE_URL = $null
@@ -245,7 +245,7 @@ $headers = @{Authorization = "Bearer $($guest.token)"}
 Invoke-RestMethod -Uri http://127.0.0.1:8000/api/profile -Headers $headers
 ~~~
 
-3. In Genie use Bengaluru, veg, peanut excluded, ₹4,000. Request “order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian”. Check tool trace, select an eligible restaurant and dish, inspect total and preview. The recorded run selected D1815 at ₹272 with 25-minute ETA. Say “yes”. Expect no placement. Try “make it two” in a fresh empty cart for clarification. Use a fresh guest for unrelated limits.
+3. In Genie use Bengaluru, veg, peanut excluded, ₹4,000. Request “Find spicy vegetarian food without peanuts under ₹300 in 30 minutes”. Check tool trace, select an eligible restaurant and dish, inspect total and preview. The recorded run selected D1815 at ₹272 with 25-minute ETA. Say “yes”. Expect no placement. Try “make it two” in a fresh empty cart for clarification. Use a fresh guest for unrelated limits.
 4. Sign up a synthetic regular account with a unique email, password of at least 12 characters, Bengaluru, veg, no allergies and ₹4,000. Add a test destination such as the checkout fixture “Test fixture”, lat 13.04, lng 77.61. Request “show me restaurants”, select Chaat Hub 1 (R001), add Mysore Masala Dosa (D0001) at ₹343. Preview, click Confirm & open secure review, independently sign in, enroll if needed, then approve CHECKOUT. Return to Genie and explicitly place. Never use the review reference as a credential.
 5. Track the order. Cancel promptly while PLACED or ACCEPTED, or leave it running to see delivery. For a fresh order use six D0001 units (₹2,058). Expect two distinct authenticator approvals. One approval alone must fail. Changing the cart requires another preview. Keep within the five-minute preview and three-minute event windows. These are expected behaviors from the tests, not a claim of fresh hardware success.
 

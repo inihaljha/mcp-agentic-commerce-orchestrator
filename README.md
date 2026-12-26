@@ -4,7 +4,7 @@
 
 Twiggy Genie is a conversational food-ordering system that brings restaurant discovery, menu exploration, cart management and order execution into one workflow.
 
-Rather than treating food ordering as a simple chatbot interaction, the project focuses on building a reliable commerce agent with structured tool interactions, transaction safeguards, budget and dietary constraints, and explicit human authorization before checkout.
+A simulated food-ordering app with a Next.js chat interface and eight authenticated MCP tools backed by FastAPI. Genie uses local intent recognition. Regular users approve checkout independently with WebAuthn. Orders over ₹2,000 need two separate approvals. No real payments or deliveries occur.
 
 ## What it does
 
@@ -19,7 +19,7 @@ Rather than treating food ordering as a simple chatbot interaction, the project 
 
 Twiggy Genie uses a Next.js frontend, a FastAPI backend and an MCP server to expose commerce operations as structured tools.
 
-The backend handles authentication, catalogue access, cart state, transaction validation, authorization and order lifecycle operations. The frontend provides the conversational interface and checkout approval flow.
+The backend handles authentication, catalogue access, cart state, transaction validation, authorization and order lifecycle operations. The Next.js server forwards authenticated requests to the eight tools over Streamable HTTP at `/mcp`. FastAPI hosts the independent HTTPS review page. A separate simulator advances persisted orders.
 
 For detailed architecture and request flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -34,8 +34,6 @@ For detailed architecture and request flows, see [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Security and transaction controls
 
-Security is part of the commerce workflow, not an afterthought.
-
 - Argon2id password hashing.
 - SHA-256 hashes for stored authentication tokens.
 - Token expiry and revocation.
@@ -43,23 +41,46 @@ Security is part of the commerce workflow, not an afterthought.
 - Additional approval for high-value orders.
 - Replay prevention and transactional order placement.
 
-## Evaluation
+## Dataset prerequisite
 
-Twiggy Genie includes a reproducible offline evaluation suite, independent scoring and supplemental security probes.
+The raw dataset is excluded from Git. Generated per-intent reports reproduce competition prompts. Keep new outputs private pending redistribution permission. Obtain the official v1 archive through authorized competition access. Extract README.md, restaurants.json, restaurants.csv, dishes.json, dishes.csv and intents.json directly into `data/raw/twiggy_genie_v1/` before seeding, testing or evaluating. The archive is not fetched automatically. Use the original IDs and files. Run the backend from the repository root.
 
-- [Evaluation summary](evaluations/reports/summary.md)
-- [Per-case results (JSON)](evaluations/reports/results.json)
-- [Results (CSV)](evaluations/reports/results.csv)
+## Recorded results
 
-The M6 evaluation below documents the test methodology, environment setup, scoring rules, browser automation, safety checks and verification commands.
+The latest verified run passed 30/40 intents (75%), including 17 previews and 13 clarifications or refusals. Ten failed. All seven supplemental safety groups passed with no observed violations. Mean latency was 341.25 ms with 12.975 calls and $0 model API cost per case. Evaluator accounts stop at preview. No official case placed an order. See the audit for failures, simulated authorization and verification limits.
 
----
+[Latest evaluation summary](evaluations/readiness/summary.md) · [Demo, verification and limitations](FINAL_AUDIT.md)
 
-# M6 Offline Evaluation
+Genie uses deterministic parsing. The browser driver selects dishes and supplies follow-up quantities. Five requests returned no qualifying restaurant and five soy-related cases could not satisfy the scorer’s named-dish condition. No public deployment or physical passkey test is claimed.
 
-Run from the project root.
+## Local preview walkthrough
 
-## Setup
+Use PowerShell from the project root with the dataset in place. Run these commands with a fresh demo database. The quoted database URL is relative to the working directory.
+
+~~~powershell
+uv sync --locked --group dev
+$env:DATABASE_URL = "sqlite:///demo-$([guid]::NewGuid()).sqlite"
+$env:DATABASE_URL
+uv run --locked alembic upgrade head
+uv run --locked python -m twiggy.ingestion.seed
+uv run --locked uvicorn twiggy.main:create_app --factory --host 127.0.0.1 --port 8000
+~~~
+
+In another terminal run the frontend.
+
+~~~powershell
+Set-Location apps/web
+npm ci
+npm run dev -- --hostname localhost --port 3000
+~~~
+
+Visit http://localhost:3000 and try a guest preview. Chat cannot approve orders. For a regular-account checkout, use the [HTTPS rehearsal](FINAL_AUDIT.md#10-demo-walkthrough-for-a-later-rehearsal) including the separate simulator. In production use a persistent PostgreSQL database and exact HTTPS origins.
+
+## Offline evaluation
+
+Use a disposable copy because the runner writes per-case JSON, CSV and a summary under `evaluations/reports/`. Preserve the original evidence and review generated files before sharing.
+
+### Setup
 
 Tested on Windows with Python 3.12.16, uv 0.13.10, Node 26.13.0, npm 11.20.0 and installed Chrome. Use Node 24+ with native TypeScript support for the web tests. Chrome or Chromium must support headless mode and the remote debugging pipe. Set CHROME_BIN to its full executable path if automatic detection fails. No model, payment or cloud credentials are used.
 

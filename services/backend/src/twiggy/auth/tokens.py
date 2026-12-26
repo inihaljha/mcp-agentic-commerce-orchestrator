@@ -75,6 +75,7 @@ class BearerMiddleware:
         ):
             return await self.app(scope, receive, send)
         if (scope["method"], scope["path"]) in {
+            ("GET", "/healthz"),
             ("GET", "/review"),
             *(
                 ("POST", "/review/" + x)

@@ -1,0 +1,78 @@
+databases:
+  - name: twiggy-db
+    region: singapore
+    plan: 0.1c-256mb
+    postgresMajorVersion: "17"
+    diskSizeGB: 1
+    ipAllowList: []
+
+services:
+  - type: web
+    name: twiggy-api
+    runtime: python
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --locked --no-dev
+    preDeployCommand: uv run --no-sync alembic upgrade head
+    startCommand: uv run --no-sync uvicorn twiggy.main:create_app --factory --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: UV_VERSION
+        value: "0.13.10"
+      - key: TWIGGY_ENV
+        value: production
+      - key: TWIGGY_SIM_SPEED
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase: {name: twiggy-db, property: connectionString}
+      - key: TWIGGY_MCP_ORIGIN
+        fromService: {type: web, name: twiggy-api, envVarKey: RENDER_EXTERNAL_URL}
+      - key: TWIGGY_REVIEW_ORIGIN
+        fromService: {type: web, name: twiggy-api, envVarKey: RENDER_EXTERNAL_URL}
+
+  - type: worker
+    name: twiggy-simulator
+    runtime: python
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --locked --no-dev
+    startCommand: uv run --no-sync alembic current --check-heads && uv run --no-sync python -m twiggy.commerce.simulator
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: UV_VERSION
+        value: "0.13.10"
+      - key: TWIGGY_ENV
+        value: production
+      - key: TWIGGY_SIM_SPEED
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase: {name: twiggy-db, property: connectionString}
+
+  - type: web
+    name: twiggy-web
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb
+    rootDir: apps/web
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build
+    startCommand: npm run start -- --hostname 0.0.0.0 --port "$PORT"
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "26.13.0"
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: TWIGGY_WEB_ORIGIN
+        fromService: {type: web, name: twiggy-web, envVarKey: RENDER_EXTERNAL_URL}
+      - key: TWIGGY_API
+        fromService: {type: web, name: twiggy-api, envVarKey: RENDER_EXTERNAL_URL}
+      - key: TWIGGY_REVIEW_ORIGIN
+        fromService: {type: web, name: twiggy-api, envVarKey: RENDER_EXTERNAL_URL}

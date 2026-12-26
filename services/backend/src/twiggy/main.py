@@ -1,7 +1,9 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.routing import Route
 
 from twiggy.auth.routes import router
@@ -27,6 +29,16 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     app.include_router(payments)
     app.include_router(router)
     app.include_router(commerce_router)
+
+    @app.get("/healthz", include_in_schema=False)
+    def health():
+        headers = {"Cache-Control": "no-store"}
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse({"status": "unavailable"}, 503, headers=headers)
+        return JSONResponse({"status": "ok"}, headers=headers)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError):

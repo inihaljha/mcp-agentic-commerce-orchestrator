@@ -22,12 +22,13 @@ def main():
                     time.sleep(1)
             except OperationalError:
                 failures += 1
-                if failures > 3:
-                    raise
+                # A managed database may take minutes to restart.
+                delay = min(30, 2 ** min(failures, 5))
+                engine.dispose()
                 logging.getLogger(__name__).warning(
-                    "Simulator database unavailable. Retrying in two seconds."
+                    "Simulator database unavailable. Retrying in %s seconds.", delay
                 )
-                time.sleep(2)
+                time.sleep(delay)
     except KeyboardInterrupt:
         pass
     finally:
